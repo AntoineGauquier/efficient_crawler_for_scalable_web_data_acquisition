@@ -88,7 +88,7 @@ The same parameters can be given directly to `crawlers/auer/auer.py`, after its 
 
 ### Offline Optimum
 
-[optimum_bounds.py](code/offline_optimum/optimum_bounds.py) bounds, on a replicated website, the minimal number of requests needed to retrieve 25, 50, 90 and 100% of its reachable targets with full knowledge of the website. The lower bound counts the targets, the root, and the fewest pages linking them, ignoring how to reach them; the upper bound is a feasible crawl, built greedily on the shortest-path tree from the root. It also writes both bounds as curves of (HTML pages, targets) points, the number of requests being their sum, as plotted in the article.
+[optimum_bounds.py](code/offline_optimum/optimum_bounds.py) bounds, on a replicated website, the minimal number of requests needed to retrieve 25, 50, 90 and 100% of its reachable targets with full knowledge of the website. The lower bound counts the targets, the root, and the smallest number of pages that would link enough targets if no two of them linked the same target (the pages linking the most targets are taken first), ignoring how to reach them; the upper bound is a feasible crawl, built greedily on the shortest-path tree from the root. It also writes both bounds as curves of (HTML pages, targets) points, the number of requests being their sum, as plotted in the article.
 
 ### Analyses
 
