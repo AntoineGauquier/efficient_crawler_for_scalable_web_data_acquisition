@@ -127,6 +127,78 @@ class AUERCrawler(GenericLocalCrawler):
     def update_data_structure_offline_learning(self):
         pass
 
+class MultiHopAUERCrawler(AUERCrawler):
+    def __init__(self, reward, gamma, horizon, **kwargs):
+        super().__init__(**kwargs)
+        if reward not in ("deferred", "bootstrapped"):
+            raise ValueError("reward must be 'deferred' or 'bootstrapped'")
+        if horizon < 2:
+            raise ValueError("horizon must be at least 2")
+        self.reward = reward
+        self.gamma = gamma
+        self.horizon = horizon
+        self.frames = []
+        self.forced_ancestor_actions = None
+        self.page_rewards = []
+        logging.info("-\treward:" + reward + " gamma:" + str(gamma) + " horizon:" + str(horizon))
+
+    def crawl_next_resource(self, link):
+        parent = self.frames[-1] if self.frames else None
+        if not self.is_data_resource:
+            if self.forced_ancestor_actions is not None:
+                link.ancestor_actions = self.forced_ancestor_actions
+                self.forced_ancestor_actions = None
+            elif parent is not None and not hasattr(link, "ancestor_actions"):
+                link.ancestor_actions = getattr(parent["link"], "ancestor_actions", ())
+        self.frames.append({"link": link, "new_actions": set()})
+        try:
+            super().crawl_next_resource(link)
+        finally:
+            self.frames.pop()
+
+    def ancestor_actions_of_new_link(self):
+        page_link = self.frames[-1]["link"]
+        ancestors = (self.id_last_chosen_np,) + tuple(getattr(page_link, "ancestor_actions", ()))
+        return ancestors[:self.horizon - 1]
+
+    def add_link(self, link):
+        ancestors = self.ancestor_actions_of_new_link() if self.frames else None
+        super().add_link(link)
+        if self.frames:
+            self.frames[-1]["new_actions"].add(link.associated_np_idx)
+            link.ancestor_actions = ancestors
+
+    def modify_action_when_forcing_crawling(self, link):
+        ancestors = self.ancestor_actions_of_new_link() if self.frames else None
+        super().modify_action_when_forcing_crawling(link)
+        if self.frames:
+            self.frames[-1]["new_actions"].add(self.id_last_chosen_np)
+            self.forced_ancestor_actions = ancestors
+
+    def is_valid_action(self, idx, min_selections):
+        return idx is not None and 0 <= idx < len(self.actions) and self.actions[idx].nb_times_selected >= min_selections
+
+    def update_score(self, reward, idx_np=None):
+        frame = self.frames[-1] if self.frames else None
+        if frame is not None:
+            self.page_rewards.append((self.nb_episodes, self.id_last_chosen_np, reward))
+        bonus = 0.0
+        if self.reward == "bootstrapped" and frame is not None and self.gamma > 0:
+            values = [self.actions[a].value for a in frame["new_actions"] if self.is_valid_action(a, 1)]
+            if values:
+                bonus = self.gamma * max(0.0, max(values))
+        super().update_score(reward + bonus)
+        if self.reward == "deferred" and frame is not None and self.gamma > 0 and reward > 0:
+            for hop, action in enumerate(getattr(frame["link"], "ancestor_actions", ()), start=1):
+                if self.is_valid_action(action, 1):
+                    self.actions[action].value += self.gamma ** hop * reward / self.actions[action].nb_times_selected
+
+    def save_information(self):
+        super().save_information()
+        with open(os.path.join(self.log_path, "page_rewards.csv"), "w") as f:
+            f.write("episode,action,reward\n")
+            f.writelines(f"{episode},{action},{reward}\n" for episode, action, reward in self.page_rewards)
+
 if __name__ == "__main__":
     threshold = float(sys.argv[1])
     m = int(sys.argv[2])
@@ -138,6 +210,11 @@ if __name__ == "__main__":
     alpha = sys.argv[8]
     site_name = sys.argv[9]
     log_path_all_sites = sys.argv[10]
+    reward = sys.argv[11] if len(sys.argv) > 11 else "immediate"
+    gamma = float(sys.argv[12]) if len(sys.argv) > 12 else 0.5
+    horizon = int(sys.argv[13]) if len(sys.argv) > 13 else 2
+    if reward not in ("immediate", "deferred", "bootstrapped"):
+        sys.exit("reward must be 'immediate', 'deferred' or 'bootstrapped'")
 
     db_path = os.path.join(os.getcwd(), "data", str(site_name) + ".db")
     table_name = site_name
@@ -175,7 +252,7 @@ if __name__ == "__main__":
 
     classifier_params = {'max_iter_optimizer':100, 'random_state_optimizer':42, 'n_in_ngrams':2, 'batch_size':batch_size_url}
 
-    crawler = AUERCrawler(db_path=db_path, 
+    crawler_params = dict(db_path=db_path, 
         table_name=table_name, 
         log_path=log_path, 
         starting_url=starting_url, 
@@ -187,4 +264,9 @@ if __name__ == "__main__":
         m=m, 
         w=w, 
         n_grams_path_dom_path_representation=n_grams_path_dom_path_representation)
+
+    if reward == "immediate":
+        crawler = AUERCrawler(**crawler_params)
+    else:
+        crawler = MultiHopAUERCrawler(reward=reward, gamma=gamma, horizon=horizon, **crawler_params)
     crawler.crawl()

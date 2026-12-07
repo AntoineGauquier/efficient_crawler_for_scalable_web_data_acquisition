@@ -22,6 +22,9 @@ case $method in
 				read -p "Exploration--exploitation coefficient alpha (2s2 for 2sqrt2, float otherwise): " alpha
 		read -p "Use URL classifier? 1 for Yes, anything else for No (then oracle is used): " use_url_classifier
 		read -p "Training epoch size of URL classifier (if you answered \"Yes\" above): " batch_size_url
+		read -p "Reward: immediate, deferred or bootstrapped (multi-hop): " reward
+		read -p "Discount factor gamma of multi-hop rewards (float between 0 and 1): " gamma
+		read -p "Horizon of deferred rewards, in hops (integer, at least 2): " horizon
 		echo ""
 		echo "Launching $num_executions runs of Sleeping-Bandit crawler for site $site_name ..."
 
@@ -31,12 +34,15 @@ case $method in
 	    w=${w:-15}
 	    n=${n:-2}
 	    alpha=${alpha:-2s2}
-	    use_url_classifier=${use_url_classifier:-True}
+	    use_url_classifier=${use_url_classifier:-1}
 	    batch_size_url=${batch_size_url:-10}
 	    num_executions=${num_executions:-1}
+	    reward=${reward:-immediate}
+	    gamma=${gamma:-0.5}
+	    horizon=${horizon:-2}
 
 		for (( i=1; i<=$num_executions; i++ )); do
-			python3 crawlers/auer/auer.py "$threshold" "$m" "$w" "$budget" "$n" "$batch_size_url" "$use_url_classifier" "$alpha" "$site_name" "$log_path_all_sites" &
+			python3 crawlers/auer/auer.py "$threshold" "$m" "$w" "$budget" "$n" "$batch_size_url" "$use_url_classifier" "$alpha" "$site_name" "$log_path_all_sites" "$reward" "$gamma" "$horizon" &
 			sleep 4
 		done
 	;;
