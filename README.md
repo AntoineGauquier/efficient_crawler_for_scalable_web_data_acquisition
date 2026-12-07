@@ -70,5 +70,35 @@ In [semi_online_crawlers](code/semi_online_crawlers) you will find the code we u
 * [graphical_results](code/semi_online_crawlers/graphical_results/) contains the code used to generate plots from crawls runs, exactly as in the paper.
 * [generate_plot.sh](code/semi_online_crawlers/generate_plot.sh) is a script that generates plots by specifying where are the crawl results, which crawlers you want to integrate, etc.
 
+### Multi-Hop Rewards
+
+The Sleeping-Bandit crawler of [auer.py](code/local_crawlers/crawlers/auer/auer.py) also implements the multi-hop rewards of the journal version of the article, which credit pages leading to targets several hops away, without any additional request. [crawl.sh](code/local_crawlers/crawl.sh) asks for three additional parameters (press Enter to keep the default):
+* the reward: `immediate` (default, the crawler of the conference version), `deferred` (SB-DEFERRED: the action that led to a page is credited when the pages discovered on it are crawled) or `bootstrapped` (SB-BOOTSTRAPPED: the action that led to a page is credited at once with the current estimate of the actions discovered on it);
+* the discount factor gamma (default 0.5);
+* the horizon H of deferred rewards, in hops (default 2): when a crawled page links r > 0 new targets, the action that led to its ancestor j hops up is credited with gamma^j r, for 1 <= j < H.
+
+The same parameters can be given directly to `crawlers/auer/auer.py`, after its ten usual arguments. With a multi-hop reward, each run also writes `page_rewards.csv` (crawling step, action, and immediate reward of each crawled HTML page other than the starting one), used by [action_homogeneity.py](code/analyses/action_homogeneity.py).
+
+### JavaScript-Rendered Replication
+
+[rendered_replication](code/rendered_replication) replicates a website as [online_to_local_crawler](code/online_to_local_crawler) does, but renders each HTML page with a headless Chromium browser (Playwright 1.49) and stores the rendered DOM instead of the raw HTML, which is kept in a separate table. The local crawlers then run unchanged on the replica:
+* [run_rendered_replication.sh](code/rendered_replication/run_rendered_replication.sh) runs [rendered_replication.py](code/rendered_replication/rendered_replication.py) in the official Playwright Docker image (`robots.txt` is obeyed, with a delay of at least one second between two requests); `rendered_replication.py --resume` continues an interrupted replica from its database;
+* [fetch_linked_files.py](code/rendered_replication/fetch_linked_files.py) adds to a copy of the replica the files linked from its pages and not yet retrieved;
+* [prepare_replica.py](code/rendered_replication/prepare_replica.py) writes the database read by the local crawlers, to be placed in [data](code/local_crawlers/data/), with a row for the website in `data/site_names_to_urls.db`.
+
+### Offline Optimum
+
+[optimum_bounds.py](code/offline_optimum/optimum_bounds.py) bounds, on a replicated website, the minimal number of requests needed to retrieve 25, 50, 90 and 100% of its reachable targets with full knowledge of the website. The lower bound counts the targets, the root, and the fewest pages linking them, ignoring how to reach them; the upper bound is a feasible crawl, built greedily on the shortest-path tree from the root. It also writes both bounds as curves of (HTML pages, targets) points, the number of requests being their sum, as plotted in the article.
+
+### Analyses
+
+[analyses](code/analyses) contains the scripts of the main new analyses of the journal version:
+* [multihop_comparison.py](code/analyses/multihop_comparison.py) compares crawl experiments with multi-hop rewards to an experiment with the immediate reward, on each website: median ratios of the requests needed to retrieve 50 and 90% of the targets, and of the non-target volume needed to reach 50 and 90% of the target volume, with two-sided Mann-Whitney tests and a Benjamini-Hochberg correction (the curve files read in each run directory can be set with `--targets-curve` and `--volume-curve`);
+* [action_homogeneity.py](code/analyses/action_homogeneity.py) measures how homogeneous the actions built by the crawler are, compared with actions of the same sizes filled at random;
+* [tag_path_names.py](code/analyses/tag_path_names.py) measures, on a replica, the share of links whose tag path contains generated class or identifier names (CSS-in-JS tools, content management systems) or volatile ones (found on at most 5 pages);
+* [dataset_annotations.py](code/analyses/dataset_annotations.py) detects schema.org `Dataset` annotations (JSON-LD, microdata, RDFa) on a replica, and the targets they announce that no link gives.
+
+Each script prints its usage when run without arguments (`-h` for those with options).
+
 [^1]: https://docs.python.org/3/library/sqlite3.html
 [^2]: https://pypi.org/project/Scrapy/

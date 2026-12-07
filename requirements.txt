@@ -4,3 +4,5 @@ hnswlib
 lxml
 matplotlib
 tqdm
+scipy
+requests
