@@ -1,11 +1,10 @@
-# Efficient Crawling for Scalable Web Data Acquisition (experiment reproducibility kit)
+# Efficient Crawling for Scalable Web Data Acquisition 
 
-This repository provides additional content (Appendix), code, and data supplementing the
-research article *Efficient Crawling for Scalable Web Data Acquisition*.
+This repository provides the code, data, and supplementary material of our work on focused crawling for Web data acquisition, first published in the conference paper *Efficient Crawling for Scalable Web Data Acquisition* (EDBT 2026). The code also implements extensions studied in an extended version of this work, currently under review: [multi-hop rewards](#multi-hop-rewards), [JavaScript-rendered replication](#javascript-rendered-replication), [bounds on the offline optimum](#offline-optimum), and [new analyses](#analyses).
 
-## Additional content
+## Extended version of the conference paper
 
-[An extended version of the research paper](extended_version.pdf) presents the following additional material in its Appendix:
+[The extended version of the conference paper](extended_version.pdf) presents the following additional material in its Appendix (numbering as in the conference paper):
 - The proof of Proposition 4
 - Additional details about the websites’ characteristics
 - The MIME type list defining the targets used in the experiments

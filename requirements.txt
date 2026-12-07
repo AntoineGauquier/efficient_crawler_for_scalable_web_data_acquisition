@@ -6,3 +6,6 @@ matplotlib
 tqdm
 scipy
 requests
+numpy
+playwright
+scrapy-playwright
